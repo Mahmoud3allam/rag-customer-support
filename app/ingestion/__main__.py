@@ -7,14 +7,9 @@
 
 import argparse
 import logging
-import os
 import statistics
 import sys
 from pathlib import Path
-
-# Voyage downloads a tokenizer from Hugging Face to size its batches; hide its
-# "unauthenticated requests" notice, which doesn't matter for us.
-os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 
 from app.core.config import CHUNK_OVERLAP, CHUNK_SIZE, ConfigError
 from app.ingestion.pipeline import IngestResult, IngestStatus, find_files, ingest_folder, load_and_chunk

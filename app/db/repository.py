@@ -39,6 +39,13 @@ def get_or_create_tenant(conn: Connection, slug: str, name: str | None = None) -
     return Tenant(*row)
 
 
+def get_tenant_by_slug(conn: Connection, slug: str) -> Tenant | None:
+    row = conn.execute(
+        text("select id, slug, name from tenants where slug = :slug"), {"slug": slug}
+    ).one_or_none()
+    return Tenant(*row) if row else None
+
+
 def find_document_by_hash(conn: Connection, tenant_id: UUID, content_hash: str) -> DocumentRecord | None:
     row = conn.execute(
         text("""select id, source, content_hash, status from documents

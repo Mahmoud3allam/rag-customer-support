@@ -10,7 +10,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 ## Roadmap
 - [x] 1. Setup: project skeleton, Supabase + pgvector schema, config, health check
 - [x] 2. Ingestion: load → chunk → embed → store
-- [ ] 3. Retrieval: tenant-filtered vector search + rerank
+- [x] 3. Retrieval: tenant-filtered vector search + rerank
 - [ ] 4. Grounded answers with citations
 - [ ] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
 - [ ] 6. FastAPI: tenants, API keys, document upload, streaming chat
@@ -34,6 +34,9 @@ cp .env.example .env        # fill in the keys
 # Ingest the sample help center for the demo tenant "acme"
 .venv/bin/python -m app.ingestion acme sample_data/acme --dry-run   # preview chunks, free
 .venv/bin/python -m app.ingestion acme sample_data/acme --name "Acme Gadgets"
+
+# See which chunks a question retrieves (vector search + Voyage rerank)
+.venv/bin/python -m app.retrieval acme "my earbuds only play in one ear"
 ```
 
 `sample_data/acme/` is the help center of **Acme Gadgets, a fictional company** used for demos and evals.

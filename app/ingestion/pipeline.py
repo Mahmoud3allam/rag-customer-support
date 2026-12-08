@@ -12,8 +12,6 @@ For each file:
 """
 
 import hashlib
-import logging
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -22,23 +20,13 @@ from uuid import UUID, uuid4
 
 from langchain_core.documents import Document
 from langchain_postgres import PGVectorStore
-from voyageai import error as voyage_errors
 
-from app.core.config import CHUNK_OVERLAP, CHUNK_SIZE, EMBED_RETRY_DELAYS
+from app.core.config import CHUNK_OVERLAP, CHUNK_SIZE
 from app.db import repository
 from app.db.session import get_engine
 from app.ingestion.chunking import split_documents
 from app.ingestion.loaders import is_supported, load_file
-
-logger = logging.getLogger(__name__)  # the CLI decides where log messages go
-
-# Temporary problems worth retrying. Anything else (bad key, bad input) fails immediately.
-RETRYABLE_ERRORS = (
-    voyage_errors.RateLimitError,
-    voyage_errors.ServiceUnavailableError,
-    voyage_errors.APIConnectionError,
-    voyage_errors.Timeout,
-)
+from app.retrieval.resilience import call_with_retry
 
 
 class IngestStatus(Enum):
@@ -131,7 +119,10 @@ def ingest_file(
             chunk.metadata["tenant_id"] = tenant_id
             chunk.metadata["document_id"] = document_id
         # Our own chunk IDs (UUIDs), so re-running never creates duplicates by accident.
-        add_with_retry(vector_store, chunks, ids=[str(uuid4()) for _ in chunks])
+        ids = [str(uuid4()) for _ in chunks]
+        # Safe to retry: the IDs stay the same between attempts and PGVectorStore upserts
+        # (INSERT ... ON CONFLICT DO UPDATE), so a retry never creates duplicate rows.
+        call_with_retry(lambda: vector_store.add_documents(chunks, ids=ids))
     except Exception as error:  # noqa: BLE001 — any failure must be recorded on the document
         with engine.begin() as conn:
             repository.mark_document_failed(conn, document_id, f"{type(error).__name__}: {error}")
@@ -141,25 +132,3 @@ def ingest_file(
         repository.mark_document_ready(conn, document_id, len(chunks))
     return IngestResult(source, IngestStatus.INGESTED, chunk_count=len(chunks))
 
-
-def add_with_retry(
-    vector_store: PGVectorStore,
-    chunks: list[Document],
-    ids: list[str],
-    delays: tuple[int, ...] = EMBED_RETRY_DELAYS,
-) -> None:
-    """Embed + store chunks, waiting and retrying on temporary Voyage errors.
-
-    Safe to retry: the IDs stay the same between attempts, and PGVectorStore upserts
-    (INSERT ... ON CONFLICT DO UPDATE), so a retry never creates duplicate rows.
-    """
-    for attempt, delay in enumerate((*delays, None), start=1):
-        try:
-            vector_store.add_documents(chunks, ids=ids)
-            return
-        except RETRYABLE_ERRORS as error:
-            if delay is None:  # out of retries: let the caller mark the document failed
-                raise
-            logger.warning("Voyage: %s. Retrying in %ss (attempt %s of %s)...",
-                           type(error).__name__, delay, attempt, len(delays))
-            time.sleep(delay)

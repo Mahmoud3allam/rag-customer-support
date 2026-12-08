@@ -27,6 +27,12 @@ CHUNK_OVERLAP = 120
 # method on file, Voyage allows only 3 requests per minute, hence the long waits.
 EMBED_RETRY_DELAYS = (20, 40, 60)
 
+# Retrieval: fetch FETCH_K candidates by vector similarity (fast, approximate), then let the
+# reranker (slower, much more precise) pick the best TOP_K to show Claude.
+RETRIEVE_FETCH_K = 20
+RETRIEVE_TOP_K = 5
+RERANK_MODEL = "rerank-3"
+
 # The table LangChain's PGVectorStore reads and writes (see 0002_core_schema.sql).
 CHUNKS_TABLE = "chunks"
 
