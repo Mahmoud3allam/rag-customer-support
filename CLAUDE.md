@@ -18,6 +18,7 @@ Never start the next milestone without a go-ahead.
 - Ingest: `.venv/bin/python -m app.ingestion acme sample_data/acme` (`--dry-run` = chunk only, free)
 - Retrieve: `.venv/bin/python -m app.retrieval acme "question"` (`--no-rerank` to compare)
 - Ask: `.venv/bin/python -m app.agent ask acme "question"` (one-shot RAG answer with citations)
+- Chat: `.venv/bin/python -m app.agent chat acme [--conversation ID]`; `setup` once; `graph` = Mermaid
 - Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
   (`EMBED_RETRY_DELAYS`); keep test runs small.
 - Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL.
@@ -33,6 +34,7 @@ FastAPI + embeddable JS widget.
   `apply_migration`. Never edit an applied migration; add a new one.
 - Every client-data row has `tenant_id`; **every query must filter by tenant**.
 - RLS is on with no policies: only the backend (DB owner connection) reads/writes.
+  Any library that creates tables (LangGraph did) needs RLS turned on: run the security advisor.
 - `chunks` column names match LangChain `PGVectorStore` (`langchain_id`, `content`, `embedding`,
   `langchain_metadata`). `EMBEDDING_DIMENSIONS` in `app/core/config.py` must equal `vector(1024)`.
 
@@ -41,7 +43,8 @@ FastAPI + embeddable JS widget.
 app/core/        config.py (settings + tunables), models.py (Claude Model enum + prices), cli.py
 app/db/          session.py (shared engine), repository.py (tenant/document SQL), __main__.py (health check)
 app/ingestion/   loaders.py (file -> Documents), chunking.py, pipeline.py, __main__.py (CLI)
-app/agent/       llm.py (ChatAnthropic per job), prompts.py (all prompts), answer.py (cited answers)
+app/agent/       llm.py (ChatAnthropic per job), prompts.py (all prompts), answer.py (cited answers),
+                 state.py + nodes.py + graph.py (LangGraph agent), service.py (run/stream a turn)
 app/metering/    token_meter.py (usage_metadata -> USD)
 app/retrieval/   vectorstore.py (Voyage embeddings + PGVectorStore over `chunks`),
                  retriever.py (tenant-filtered search + rerank), resilience.py (Voyage retry)

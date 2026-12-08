@@ -12,7 +12,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 - [x] 2. Ingestion: load → chunk → embed → store
 - [x] 3. Retrieval: tenant-filtered vector search + rerank
 - [x] 4. Grounded answers with citations
-- [ ] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
+- [x] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
 - [ ] 6. FastAPI: tenants, API keys, document upload, streaming chat
 - [ ] 7. Embeddable web chat widget
 - [ ] 8. Evaluation suite (retrieval hit rate, faithfulness, correct "I don't know")
@@ -20,8 +20,10 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 ## Data model
 ```
 tenants ──< api_keys
-   │
-   └────< documents ──< chunks (content + embedding vector(1024), HNSW cosine index)
+   ├────< documents ──< chunks (content + embedding vector(1024), HNSW cosine index)
+   ├────< escalations   (questions handed to a human)
+   └────< usage_events  (tokens + cost per Claude call)
++ LangGraph checkpoint tables (conversation memory, keyed "<tenant_id>:<conversation_id>")
 ```
 
 ## Getting started
@@ -40,7 +42,22 @@ cp .env.example .env        # fill in the keys
 
 # Ask for a grounded, cited answer from Claude
 .venv/bin/python -m app.agent ask acme "How long do refunds take?"
+
+# Chat with the LangGraph support agent (memory, query rewriting, grading, human handoff)
+.venv/bin/python -m app.agent setup        # once: creates the conversation-memory tables
+.venv/bin/python -m app.agent chat acme
 ```
+
+## The support agent
+```mermaid
+graph TD;
+  START([start]) --> rewrite_query --> retrieve --> grade
+  grade -. relevant .-> generate --> END([end])
+  grade -. not relevant, tries left .-> rewrite_query
+  grade -. no tries left .-> escalate --> END
+```
+Conversations are stored per tenant in Postgres (LangGraph checkpointer). Questions the docs can't
+answer are escalated to a human and logged, and every Claude call is metered per tenant.
 
 `sample_data/acme/` is the help center of **Acme Gadgets, a fictional company** used for demos and evals.
 

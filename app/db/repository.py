@@ -85,6 +85,30 @@ def mark_document_ready(conn: Connection, document_id: UUID, chunk_count: int) -
     )
 
 
+def create_escalation(conn: Connection, tenant_id: UUID, thread_id: str, question: str,
+                      search_query: str | None) -> UUID:
+    return conn.execute(
+        text("""insert into escalations (tenant_id, thread_id, question, search_query)
+                values (:tenant_id, :thread_id, :question, :query) returning id"""),
+        {"tenant_id": tenant_id, "thread_id": thread_id, "question": question,
+         "query": search_query},
+    ).scalar_one()
+
+
+def record_usage(conn: Connection, tenant_id: UUID, thread_id: str | None,
+                 calls: list[dict]) -> None:
+    """Save one row per Claude call (dicts from CallUsage.to_dict())."""
+    if not calls:
+        return
+    conn.execute(
+        text("""insert into usage_events (tenant_id, thread_id, model, input_tokens,
+                    cache_read_tokens, cache_write_tokens, output_tokens, cost_usd)
+                values (:tenant_id, :thread_id, :model, :input_tokens, :cache_read,
+                        :cache_write, :output_tokens, :cost_usd)"""),
+        [{"tenant_id": tenant_id, "thread_id": thread_id, **call} for call in calls],
+    )  # a list of parameter dicts = one statement executed for many rows ("executemany")
+
+
 def mark_document_failed(conn: Connection, document_id: UUID, error: str) -> None:
     """Record the failure and remove any chunks that were written before it happened."""
     conn.execute(text("delete from chunks where document_id = :id"), {"id": document_id})

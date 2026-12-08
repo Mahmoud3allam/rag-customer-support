@@ -21,6 +21,12 @@ class CallUsage:
     output_tokens: int     # includes hidden thinking
     cost_usd: float
 
+    def to_dict(self) -> dict:
+        """Plain data (model as its ID string), safe to save in agent state or the database."""
+        return {"model": self.model.value, "input_tokens": self.input_tokens,
+                "cache_read": self.cache_read, "cache_write": self.cache_write,
+                "output_tokens": self.output_tokens, "cost_usd": self.cost_usd}
+
 
 def usage_from_metadata(model: Model, usage_metadata: dict | None) -> CallUsage:
     """Price one Claude call from LangChain's usage_metadata."""

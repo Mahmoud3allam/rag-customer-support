@@ -42,6 +42,11 @@ ANSWER_EFFORT = "low"     # support answers are short and grounded: little think
 UTILITY_EFFORT = "low"
 ANSWER_MAX_TOKENS = 4096
 
+# Support agent (LangGraph): how many searches before handing over to a human, and how many
+# earlier messages to show Claude as conversation context.
+MAX_SEARCH_ATTEMPTS = 2
+HISTORY_MESSAGES = 10
+
 # The table LangChain's PGVectorStore reads and writes (see 0002_core_schema.sql).
 CHUNKS_TABLE = "chunks"
 
@@ -55,6 +60,11 @@ class Settings:
     anthropic_api_key: str
     voyage_api_key: str
     database_url: str  # SQLAlchemy form: postgresql+psycopg://...
+
+    @property
+    def psycopg_url(self) -> str:
+        """Plain `postgresql://` form, for libraries that use psycopg directly (LangGraph)."""
+        return self.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
 def normalize_database_url(url: str) -> str:
