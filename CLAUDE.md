@@ -17,6 +17,7 @@ Never start the next milestone without a go-ahead.
 - DB health check: `.venv/bin/python -m app.db`
 - Ingest: `.venv/bin/python -m app.ingestion acme sample_data/acme` (`--dry-run` = chunk only, free)
 - Retrieve: `.venv/bin/python -m app.retrieval acme "question"` (`--no-rerank` to compare)
+- Ask: `.venv/bin/python -m app.agent ask acme "question"` (one-shot RAG answer with citations)
 - Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
   (`EMBED_RETRY_DELAYS`); keep test runs small.
 - Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL.
@@ -37,9 +38,11 @@ FastAPI + embeddable JS widget.
 
 ## Layout
 ```
-app/core/        config.py (settings, embedding model), models.py (Claude Model enum + prices)
+app/core/        config.py (settings + tunables), models.py (Claude Model enum + prices), cli.py
 app/db/          session.py (shared engine), repository.py (tenant/document SQL), __main__.py (health check)
 app/ingestion/   loaders.py (file -> Documents), chunking.py, pipeline.py, __main__.py (CLI)
+app/agent/       llm.py (ChatAnthropic per job), prompts.py (all prompts), answer.py (cited answers)
+app/metering/    token_meter.py (usage_metadata -> USD)
 app/retrieval/   vectorstore.py (Voyage embeddings + PGVectorStore over `chunks`),
                  retriever.py (tenant-filtered search + rerank), resilience.py (Voyage retry)
 sample_data/acme/  fictional "Acme Gadgets" help center (demo tenant `acme`)

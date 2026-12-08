@@ -33,6 +33,15 @@ RETRIEVE_FETCH_K = 20
 RETRIEVE_TOP_K = 5
 RERANK_MODEL = "rerank-3"
 
+# Claude models per job (IDs and prices live in app/core/models.py).
+# Cheap, fast steps (rewriting the question, grading relevance, eval judging) use Haiku;
+# the answer the customer reads uses Sonnet.
+ANSWER_MODEL_NAME = "sonnet"
+UTILITY_MODEL_NAME = "haiku"
+ANSWER_EFFORT = "low"     # support answers are short and grounded: little thinking needed
+UTILITY_EFFORT = "low"
+ANSWER_MAX_TOKENS = 4096
+
 # The table LangChain's PGVectorStore reads and writes (see 0002_core_schema.sql).
 CHUNKS_TABLE = "chunks"
 

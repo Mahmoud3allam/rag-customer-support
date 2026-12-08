@@ -6,11 +6,11 @@
 """
 
 import argparse
-import logging
 import statistics
 import sys
 from pathlib import Path
 
+from app.core.cli import setup_logging
 from app.core.config import CHUNK_OVERLAP, CHUNK_SIZE, ConfigError
 from app.ingestion.pipeline import IngestResult, IngestStatus, find_files, ingest_folder, load_and_chunk
 
@@ -84,8 +84,7 @@ def ingest(args: argparse.Namespace) -> int:
 
 def main() -> int:
     args = parse_args()
-    # Show the pipeline's warnings (e.g. "Retrying in 20s") indented under the file list.
-    logging.basicConfig(level=logging.WARNING, format="      %(message)s")
+    setup_logging()
     if not args.folder.is_dir():
         print(f"Not a folder: {args.folder}")
         return 1

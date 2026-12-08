@@ -7,7 +7,6 @@ Swift analogy: a type conforming to a `VectorStore` protocol; LangChain ships ma
 conforming types (Postgres, Chroma, Pinecone...) so the rest of the app doesn't care which.
 """
 
-import os
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -16,10 +15,6 @@ from langchain_postgres.v2.indexes import HNSWQueryOptions
 from langchain_voyageai import VoyageAIEmbeddings
 
 from app.core.config import CHUNKS_TABLE, EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, get_settings
-
-# Voyage downloads a tokenizer from Hugging Face to size its batches; hide the
-# "unauthenticated requests" notice that prints, which doesn't matter for us.
-os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 
 # Columns of `chunks` that LangChain should fill from each chunk's metadata dict.
 # Anything else in metadata (format, section...) goes into the `langchain_metadata` JSON column.

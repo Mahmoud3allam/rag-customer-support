@@ -7,9 +7,9 @@
 
 import argparse
 import asyncio
-import logging
 import sys
 
+from app.core.cli import setup_logging
 from app.core.config import RETRIEVE_TOP_K, ConfigError
 from app.db import repository
 from app.db.session import get_engine
@@ -25,7 +25,7 @@ def main() -> int:
     parser.add_argument("--no-rerank", action="store_true", help="vector search only")
     parser.add_argument("--full", action="store_true", help="print the full chunk text")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.WARNING, format="  %(message)s")
+    setup_logging()
 
     try:
         with get_engine().connect() as conn:

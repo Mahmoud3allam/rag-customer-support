@@ -11,7 +11,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 - [x] 1. Setup: project skeleton, Supabase + pgvector schema, config, health check
 - [x] 2. Ingestion: load → chunk → embed → store
 - [x] 3. Retrieval: tenant-filtered vector search + rerank
-- [ ] 4. Grounded answers with citations
+- [x] 4. Grounded answers with citations
 - [ ] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
 - [ ] 6. FastAPI: tenants, API keys, document upload, streaming chat
 - [ ] 7. Embeddable web chat widget
@@ -37,6 +37,9 @@ cp .env.example .env        # fill in the keys
 
 # See which chunks a question retrieves (vector search + Voyage rerank)
 .venv/bin/python -m app.retrieval acme "my earbuds only play in one ear"
+
+# Ask for a grounded, cited answer from Claude
+.venv/bin/python -m app.agent ask acme "How long do refunds take?"
 ```
 
 `sample_data/acme/` is the help center of **Acme Gadgets, a fictional company** used for demos and evals.
