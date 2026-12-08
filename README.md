@@ -14,7 +14,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 - [x] 4. Grounded answers with citations
 - [x] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
 - [x] 6. FastAPI: tenants, API keys, document upload, streaming chat
-- [ ] 7. Embeddable web chat widget
+- [x] 7. Embeddable web chat widget
 - [ ] 8. Evaluation suite (retrieval hit rate, faithfulness, correct "I don't know")
 
 ## API
@@ -40,6 +40,16 @@ curl -X POST localhost:8000/admin/tenants -H "X-Admin-Key: $ADMIN_API_KEY" \
      -H 'Content-Type: application/json' -d '{"slug":"acme","name":"Acme Gadgets"}'
 curl -X POST localhost:8000/admin/tenants/acme/keys -H "X-Admin-Key: $ADMIN_API_KEY" \
      -H 'Content-Type: application/json' -d '{"kind":"publishable"}'
+```
+
+## Chat widget
+One line on the client's website:
+```html
+<script src="https://YOUR-API/widget/widget.js" data-key="pk_live_..." defer></script>
+```
+A Shadow-DOM widget with streamed answers, citations and human-handoff notices. Demo:
+```bash
+.venv/bin/python -m app.api create-key acme publishable   # prints http://127.0.0.1:8000/demo?key=...
 ```
 
 ## Data model

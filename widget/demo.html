@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme Gadgets (demo store)</title>
+  <style>
+    body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #1c1c1c; background: #faf8f4; }
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 18px 48px;
+          border-bottom: 1px solid #e7e2d8; font-family: -apple-system, sans-serif; font-size: 14px; }
+    nav .brand { font-family: Georgia, serif; font-size: 22px; font-weight: bold; letter-spacing: -.5px; }
+    nav a { color: #1c1c1c; text-decoration: none; margin-left: 24px; }
+    .hero { max-width: 980px; margin: 0 auto; padding: 80px 48px 40px; }
+    .hero h1 { font-size: 52px; line-height: 1.05; margin: 0 0 18px; font-weight: normal; }
+    .hero p { font-size: 19px; color: #555; max-width: 560px; font-family: -apple-system, sans-serif; }
+    .products { max-width: 980px; margin: 0 auto; padding: 20px 48px 80px; display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+    .card { background: #fff; border: 1px solid #e7e2d8; border-radius: 4px; padding: 28px; }
+    .card h3 { margin: 0 0 6px; font-weight: normal; font-size: 24px; }
+    .card .price { font-family: -apple-system, sans-serif; color: #8a6d3b; font-weight: 600; }
+    .card p { font-family: -apple-system, sans-serif; color: #666; font-size: 14px; line-height: 1.5; }
+    .note { max-width: 980px; margin: 0 auto 60px; padding: 16px 48px; font-family: -apple-system, sans-serif;
+            font-size: 13px; color: #888; }
+    .missing { margin: 40px auto; max-width: 640px; padding: 20px; border: 1px dashed #c33; color: #a22;
+               font-family: -apple-system, sans-serif; font-size: 14px; background: #fff; }
+    code { background: #f1ede5; padding: 2px 5px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="brand">Acme Gadgets</span>
+    <span><a href="#">Earbuds</a><a href="#">Watches</a><a href="#">Acme Plus</a><a href="#">Help</a></span>
+  </nav>
+
+  <section class="hero">
+    <h1>Small gadgets.<br>Thoughtfully made.</h1>
+    <p>Questions about an order, a return or your device? Tap the chat button in the corner:
+       our assistant answers from our help center and cites its sources.</p>
+  </section>
+
+  <section class="products">
+    <div class="card"><h3>Aurora Pro Earbuds</h3><div class="price">Noise cancelling · IPX4</div>
+      <p>Up to 8 hours per charge, 32 with the case. Try asking: “only one earbud is playing, what do I do?”</p></div>
+    <div class="card"><h3>Nimbus Smartwatch</h3><div class="price">5 ATM · 5-day battery</div>
+      <p>GPS, heart rate, sleep and fall detection. Try asking: “can I swim in the sea with it?”</p></div>
+    <div class="card"><h3>Acme Plus</h3><div class="price">$49 / year</div>
+      <p>Free Express shipping, free returns, an extra year of warranty. Try: “how do I cancel it?”</p></div>
+  </section>
+
+  <p class="note">Acme Gadgets is a fictional company used to demonstrate the RAG customer-support widget.</p>
+
+  <script>
+    // The widget is a single <script> tag. On a real client site the key is written straight into
+    // the tag: <script src=".../widget/widget.js" data-key="pk_live_..." defer></script>
+    // This demo reads the publishable key from the URL (/demo?key=pk_live_...) so no key is
+    // committed to the repository.
+    const key = new URLSearchParams(location.search).get("key");
+    if (key && key.startsWith("pk_")) {
+      const tag = document.createElement("script");
+      tag.src = "/widget/widget.js";
+      tag.dataset.key = key;
+      tag.dataset.color = "#8a6d3b";
+      tag.dataset.greeting = "Hi! I'm the Acme assistant. Ask me about orders, returns, shipping or your device.";
+      document.body.appendChild(tag);
+    } else {
+      document.body.insertAdjacentHTML("beforeend",
+        '<div class="missing">Add a publishable key to the URL to load the chat widget: ' +
+        '<code>/demo?key=pk_live_…</code><br>Create one with <code>POST /admin/tenants/acme/keys</code>.</div>');
+    }
+  </script>
+</body>
+</html>

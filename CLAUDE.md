@@ -20,6 +20,8 @@ Never start the next milestone without a go-ahead.
 - Ask: `.venv/bin/python -m app.agent ask acme "question"` (one-shot RAG answer with citations)
 - Chat: `.venv/bin/python -m app.agent chat acme [--conversation ID]`; `setup` once; `graph` = Mermaid
 - API: `.venv/bin/uvicorn app.api.main:app --reload` (docs at /docs). ADMIN_API_KEY in .env.
+- Widget demo: `.venv/bin/python -m app.api create-key acme publishable` → open the printed /demo URL.
+  Never commit a real key (demo.html reads it from the URL).
 - Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
   (`EMBED_RETRY_DELAYS`); keep test runs small.
 - Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL, ADMIN_API_KEY.
@@ -51,6 +53,7 @@ app/api/         main.py (app, lifespan, CORS), auth.py (pk_/sk_/admin deps), ke
                  routes/chat.py (SSE), routes/documents.py, routes/admin.py
 app/retrieval/   vectorstore.py (Voyage embeddings + PGVectorStore over `chunks`),
                  retriever.py (tenant-filtered search + rerank), resilience.py (Voyage retry)
+widget/          widget.js (embeddable Shadow-DOM chat, SSE parser), demo.html (fictional store)
 sample_data/acme/  fictional "Acme Gadgets" help center (demo tenant `acme`)
 supabase/migrations/   numbered SQL migrations
 docs/learning/   one note per milestone
