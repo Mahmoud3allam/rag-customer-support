@@ -1,0 +1,44 @@
+"""The vector store: LangChain's bridge between text and our `chunks` table.
+
+`PGVectorStore` does two jobs behind one call:
+  add_documents(chunks)  -> asks Voyage for embeddings, then INSERTs rows into `chunks`
+  similarity_search(q)   -> embeds the question, then runs `ORDER BY embedding <=> q`
+Swift analogy: a type conforming to a `VectorStore` protocol; LangChain ships many
+conforming types (Postgres, Chroma, Pinecone...) so the rest of the app doesn't care which.
+"""
+
+from functools import lru_cache
+
+from langchain_postgres import PGEngine, PGVectorStore
+from langchain_voyageai import VoyageAIEmbeddings
+
+from app.core.config import CHUNKS_TABLE, EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, get_settings
+
+# Columns of `chunks` that LangChain should fill from each chunk's metadata dict.
+# Anything else in metadata (format, section...) goes into the `langchain_metadata` JSON column.
+METADATA_COLUMNS = ["tenant_id", "document_id", "source", "chunk_index", "page"]
+
+
+@lru_cache(maxsize=1)
+def get_embeddings() -> VoyageAIEmbeddings:
+    """Voyage embedding client. It sends input_type='document' when embedding chunks and
+    'query' when embedding questions: Voyage tunes the vectors for each side of a search."""
+    settings = get_settings()
+    return VoyageAIEmbeddings(
+        model=EMBEDDING_MODEL,
+        output_dimension=EMBEDDING_DIMENSIONS,
+        voyage_api_key=settings.voyage_api_key,
+        batch_size=64,  # texts per API request
+    )
+
+
+@lru_cache(maxsize=1)
+def get_vector_store() -> PGVectorStore:
+    """The shared vector store over the `chunks` table (created by our migration, not LangChain)."""
+    engine = PGEngine.from_connection_string(url=get_settings().database_url)
+    return PGVectorStore.create_sync(
+        engine=engine,
+        embedding_service=get_embeddings(),
+        table_name=CHUNKS_TABLE,
+        metadata_columns=METADATA_COLUMNS,
+    )

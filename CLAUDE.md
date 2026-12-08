@@ -15,6 +15,9 @@ Never start the next milestone without a go-ahead.
 - Python 3.11 in `.venv`. Add a package: `.venv/bin/pip install <pkg>` and add it to `Pipfile`.
 - Test: `.venv/bin/python -m pytest` (no API or DB calls in tests).
 - DB health check: `.venv/bin/python -m app.db`
+- Ingest: `.venv/bin/python -m app.ingestion acme sample_data/acme` (`--dry-run` = chunk only, free)
+- Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
+  (`EMBED_RETRY_DELAYS`); keep test runs small.
 - Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL.
   Never print, log or commit them.
 
@@ -34,7 +37,10 @@ FastAPI + embeddable JS widget.
 ## Layout
 ```
 app/core/        config.py (settings, embedding model), models.py (Claude Model enum + prices)
-app/db/          session.py (shared engine), __main__.py (health check)
+app/db/          session.py (shared engine), repository.py (tenant/document SQL), __main__.py (health check)
+app/ingestion/   loaders.py (file -> Documents), chunking.py, pipeline.py, __main__.py (CLI)
+app/retrieval/   vectorstore.py (Voyage embeddings + PGVectorStore over `chunks`)
+sample_data/acme/  fictional "Acme Gadgets" help center (demo tenant `acme`)
 supabase/migrations/   numbered SQL migrations
 docs/learning/   one note per milestone
 tests/           pure-logic pytest tests

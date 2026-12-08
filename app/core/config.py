@@ -16,6 +16,20 @@ from dotenv import load_dotenv
 EMBEDDING_MODEL = "voyage-4"
 EMBEDDING_DIMENSIONS = 1024
 
+# Chunking defaults, measured in characters (~4 characters ≈ 1 token for English).
+# Overlap repeats the end of one chunk at the start of the next, so a sentence cut at a
+# boundary still appears whole in at least one chunk.
+CHUNK_SIZE = 800
+CHUNK_OVERLAP = 120
+
+# When Voyage says "too many requests" (or is briefly down), wait this many seconds and
+# retry, one wait per attempt. Growing waits = "exponential backoff". Without a payment
+# method on file, Voyage allows only 3 requests per minute, hence the long waits.
+EMBED_RETRY_DELAYS = (20, 40, 60)
+
+# The table LangChain's PGVectorStore reads and writes (see 0002_core_schema.sql).
+CHUNKS_TABLE = "chunks"
+
 
 class ConfigError(RuntimeError):
     """A required setting is missing or malformed."""

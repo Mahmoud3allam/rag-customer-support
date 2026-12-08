@@ -9,7 +9,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 
 ## Roadmap
 - [x] 1. Setup: project skeleton, Supabase + pgvector schema, config, health check
-- [ ] 2. Ingestion: load → chunk → embed → store
+- [x] 2. Ingestion: load → chunk → embed → store
 - [ ] 3. Retrieval: tenant-filtered vector search + rerank
 - [ ] 4. Grounded answers with citations
 - [ ] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
@@ -30,6 +30,12 @@ PIPENV_VENV_IN_PROJECT=1 pipenv install --dev   # creates .venv/ with Python 3.1
 cp .env.example .env        # fill in the keys
 .venv/bin/python -m app.db  # check the database connection
 .venv/bin/python -m pytest
+
+# Ingest the sample help center for the demo tenant "acme"
+.venv/bin/python -m app.ingestion acme sample_data/acme --dry-run   # preview chunks, free
+.venv/bin/python -m app.ingestion acme sample_data/acme --name "Acme Gadgets"
 ```
+
+`sample_data/acme/` is the help center of **Acme Gadgets, a fictional company** used for demos and evals.
 
 Learning notes for each milestone are in [`docs/learning/`](docs/learning/).
