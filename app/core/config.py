@@ -1,0 +1,59 @@
+"""App settings, read once from the environment (.env).
+
+Swift analogy: a single immutable `struct Settings` built at launch from Info.plist / env,
+instead of every file calling `ProcessInfo.processInfo.environment[...]` on its own.
+Secrets live only in .env; tunable numbers (chunk size, top-k, ...) live here, not in code.
+"""
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+
+from dotenv import load_dotenv
+
+# Voyage AI embedding model + vector size. The size MUST match the database column
+# `chunks.embedding vector(1024)` in supabase/migrations/0002_core_schema.sql.
+EMBEDDING_MODEL = "voyage-4"
+EMBEDDING_DIMENSIONS = 1024
+
+
+class ConfigError(RuntimeError):
+    """A required setting is missing or malformed."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    anthropic_api_key: str
+    voyage_api_key: str
+    database_url: str  # SQLAlchemy form: postgresql+psycopg://...
+
+
+def normalize_database_url(url: str) -> str:
+    """Make a Supabase/Postgres URL usable by SQLAlchemy with the psycopg 3 driver.
+
+    Supabase gives `postgresql://...`; SQLAlchemy would then look for the old psycopg2
+    driver, so we name the driver explicitly: `postgresql+psycopg://...`.
+    """
+    url = url.strip()
+    for prefix in ("postgresql+psycopg://", "postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    raise ConfigError("DATABASE_URL must start with postgresql:// or postgres://")
+
+
+def _require(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value or "[YOUR-PASSWORD]" in value:
+        raise ConfigError(f"{name} is not set. Add it to .env (see .env.example).")
+    return value
+
+
+@lru_cache(maxsize=1)  # computed once, then reused: like a Swift `static let shared`
+def get_settings() -> Settings:
+    """Load .env and validate every required setting, failing fast with a clear message."""
+    load_dotenv()
+    return Settings(
+        anthropic_api_key=_require("ANTHROPIC_API_KEY"),
+        voyage_api_key=_require("VOYAGE_API_KEY"),
+        database_url=normalize_database_url(_require("DATABASE_URL")),
+    )

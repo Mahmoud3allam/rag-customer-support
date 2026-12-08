@@ -1,0 +1,22 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+anthropic = "*"
+python-dotenv = "*"
+langchain = "*"
+langchain-anthropic = "*"
+langchain-voyageai = "*"
+langchain-postgres = "*"
+langgraph = "*"
+langgraph-checkpoint-postgres = "*"
+psycopg = {extras = ["binary"], version = "*"}
+sqlalchemy = "*"
+
+[dev-packages]
+pytest = "*"
+
+[requires]
+python_version = "3.11"
