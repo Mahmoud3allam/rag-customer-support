@@ -7,6 +7,34 @@ when it doesn't know.
 **Stack:** Python · LangChain · LangGraph · Claude (Anthropic) · Voyage AI embeddings & rerank ·
 Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 
+## How it works
+```
+ Client's docs ─► load ─► chunk (by heading, then size) ─► Voyage embed ─► Postgres/pgvector
+                                                                               │ tenant-filtered
+ Customer ─► widget ─► POST /v1/chat (SSE) ─► LangGraph agent                  │
+                         rewrite question ─► vector search (top 20) ─► rerank (top 5)
+                         grade relevance ─► Claude answers with [n] citations
+                                        └─► or retries the search, then escalates to a human
+```
+
+**Highlights**
+- **Multi-tenant by design:** every row and query is scoped by `tenant_id`, the API key decides the
+  tenant, publishable (`pk_`) vs secret (`sk_`) keys, and Row Level Security locks down Supabase's public API.
+- **Retrieval that holds up:** heading-aware chunking with contextual headers, two-stage retrieval
+  (HNSW vector search, then a cross-encoder reranker), and pgvector iterative scans so filtering
+  never starves small tenants.
+- **Grounded answers:** numbered citations, a separate relevance grader (structured output) so the bot
+  says "I don't know" instead of guessing, a prompt-injection guard, and human handoff with an
+  escalation log that shows clients what's missing from their docs.
+- **Production habits:** content-hash idempotent ingestion, document status tracking, retry with
+  backoff, streaming responses, per-tenant cost metering, and Postgres-backed conversation memory.
+- **Measured:** an evaluation suite with retrieval hit rate, LLM-judged correctness and faithfulness,
+  and an "unanswerable handled" rate ([results below](#evaluation)).
+- **Tested:** 45 tests, no network needed (fake graph nodes, dependency overrides, fake clocks).
+
+📚 **Learning notes:** this project was built step by step while learning AI engineering. Start at
+[docs/learning/00-start-here.md](docs/learning/00-start-here.md).
+
 ## Roadmap
 - [x] 1. Setup: project skeleton, Supabase + pgvector schema, config, health check
 - [x] 2. Ingestion: load → chunk → embed → store
@@ -15,7 +43,7 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 - [x] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
 - [x] 6. FastAPI: tenants, API keys, document upload, streaming chat
 - [x] 7. Embeddable web chat widget
-- [ ] 8. Evaluation suite (retrieval hit rate, faithfulness, correct "I don't know")
+- [x] 8. Evaluation suite (retrieval hit rate, faithfulness, correct "I don't know")
 
 ## API
 ```bash
@@ -50,6 +78,28 @@ One line on the client's website:
 A Shadow-DOM widget with streamed answers, citations and human-handoff notices. Demo:
 ```bash
 .venv/bin/python -m app.api create-key acme publishable   # prints http://127.0.0.1:8000/demo?key=...
+```
+
+## Evaluation
+26 hand-written questions over the demo help center: 20 answerable, and 6 that the docs can't answer
+(including off-topic and a prompt-injection attempt). Haiku is the judge. Full per-question report:
+[evals/results/latest.md](evals/results/latest.md).
+
+| Metric | Result |
+|---|---|
+| Retrieval hit rate (expected source retrieved) | **20/20 (100%)** |
+| Answer correctness (LLM judge vs reference) | **20/20 (100%)** |
+| Faithfulness (every claim supported by sources) | **25/26 (96%)** |
+| Unanswerable handled (declined/escalated, nothing invented) | **6/6 (100%)** |
+| Answerable questions wrongly escalated | 0/20 |
+| Cost for the whole run (agent + judge) | **$0.07** |
+
+The one faithfulness miss: the shower answer was correct but added an unsupported remark about workouts.
+The median latency in this run (28 s) is mostly Voyage free-tier rate-limit waits (3 requests/min);
+the agent itself takes about 5 to 10 s per question.
+
+```bash
+.venv/bin/python -m evals.run_eval            # or --limit 5, --only refund-window,ceo
 ```
 
 ## Data model

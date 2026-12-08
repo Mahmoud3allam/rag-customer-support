@@ -9,7 +9,7 @@ with a `switch` deciding the next step, except LangGraph also saves the state af
 step (the checkpointer), so a conversation can continue later, even on another server.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -23,14 +23,23 @@ from app.agent.state import AgentState
 from app.core.config import get_settings
 
 
-def build_graph() -> StateGraph:
-    """Wire the nodes together. (Not compiled yet: compiling attaches the memory.)"""
+def build_graph(overrides: dict[str, Callable] | None = None) -> StateGraph:
+    """Wire the nodes together. (Not compiled yet: compiling attaches the memory.)
+
+    `overrides` swaps a node for another function, e.g. the eval suite replaces
+    `escalate` so test questions don't create real escalations for the client.
+    """
+    node_functions = {
+        "rewrite_query": nodes.rewrite_query,
+        "retrieve": nodes.retrieve,
+        "grade": nodes.grade,
+        "generate": nodes.generate,
+        "escalate": nodes.escalate,
+        **(overrides or {}),
+    }
     graph = StateGraph(AgentState)
-    graph.add_node("rewrite_query", nodes.rewrite_query)
-    graph.add_node("retrieve", nodes.retrieve)
-    graph.add_node("grade", nodes.grade)
-    graph.add_node("generate", nodes.generate)
-    graph.add_node("escalate", nodes.escalate)
+    for name, function in node_functions.items():
+        graph.add_node(name, function)
 
     graph.add_edge(START, "rewrite_query")
     graph.add_edge("rewrite_query", "retrieve")
