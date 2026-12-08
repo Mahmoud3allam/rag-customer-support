@@ -19,9 +19,10 @@ Never start the next milestone without a go-ahead.
 - Retrieve: `.venv/bin/python -m app.retrieval acme "question"` (`--no-rerank` to compare)
 - Ask: `.venv/bin/python -m app.agent ask acme "question"` (one-shot RAG answer with citations)
 - Chat: `.venv/bin/python -m app.agent chat acme [--conversation ID]`; `setup` once; `graph` = Mermaid
+- API: `.venv/bin/uvicorn app.api.main:app --reload` (docs at /docs). ADMIN_API_KEY in .env.
 - Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
   (`EMBED_RETRY_DELAYS`); keep test runs small.
-- Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL.
+- Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL, ADMIN_API_KEY.
   Never print, log or commit them.
 
 ## Stack
@@ -46,6 +47,8 @@ app/ingestion/   loaders.py (file -> Documents), chunking.py, pipeline.py, __mai
 app/agent/       llm.py (ChatAnthropic per job), prompts.py (all prompts), answer.py (cited answers),
                  state.py + nodes.py + graph.py (LangGraph agent), service.py (run/stream a turn)
 app/metering/    token_meter.py (usage_metadata -> USD)
+app/api/         main.py (app, lifespan, CORS), auth.py (pk_/sk_/admin deps), keys.py, schemas.py,
+                 routes/chat.py (SSE), routes/documents.py, routes/admin.py
 app/retrieval/   vectorstore.py (Voyage embeddings + PGVectorStore over `chunks`),
                  retriever.py (tenant-filtered search + rerank), resilience.py (Voyage retry)
 sample_data/acme/  fictional "Acme Gadgets" help center (demo tenant `acme`)
@@ -53,7 +56,7 @@ supabase/migrations/   numbered SQL migrations
 docs/learning/   one note per milestone
 tests/           pure-logic pytest tests
 ```
-Dependencies point one way: `api → agent → retrieval → db/core`, `ingestion → retrieval/db/core`.
+Dependencies point one way: `api → agent/ingestion → retrieval → db/core`, `ingestion → retrieval/db/core`.
 `core` imports nothing from the app.
 
 ## Python best practices (same as ChatBot)

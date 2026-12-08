@@ -13,9 +13,34 @@ Supabase Postgres + pgvector · FastAPI · vanilla-JS embeddable widget
 - [x] 3. Retrieval: tenant-filtered vector search + rerank
 - [x] 4. Grounded answers with citations
 - [x] 5. LangGraph support agent (query rewrite, relevance grading, human handoff, memory)
-- [ ] 6. FastAPI: tenants, API keys, document upload, streaming chat
+- [x] 6. FastAPI: tenants, API keys, document upload, streaming chat
 - [ ] 7. Embeddable web chat widget
 - [ ] 8. Evaluation suite (retrieval hit rate, faithfulness, correct "I don't know")
+
+## API
+```bash
+.venv/bin/uvicorn app.api.main:app --reload     # docs at http://127.0.0.1:8000/docs
+```
+| Method & path | Key | Purpose |
+|---|---|---|
+| `POST /v1/chat` | `pk_` / `sk_` | Chat; streams Server-Sent Events (`?stream=false` for JSON) |
+| `GET /v1/config` | `pk_` / `sk_` | Widget settings (company name) |
+| `POST /v1/documents` | `sk_` | Upload a help-center file (ingested in the background) |
+| `GET /v1/documents`, `DELETE /v1/documents/{id}` | `sk_` | List / remove documents |
+| `GET /v1/escalations?status=open` | `sk_` | Questions handed to a human (gaps in the docs) |
+| `GET /v1/usage?days=30` | `sk_` | Claude calls, tokens and cost per model |
+| `POST /admin/tenants`, `POST /admin/tenants/{slug}/keys` | `X-Admin-Key` | Onboard clients, issue keys |
+
+Publishable keys (`pk_`) are safe to embed in a web page and can only chat; secret keys (`sk_`)
+stay on the client's server. Keys are stored as SHA-256 hashes.
+
+```bash
+# Onboard a client and issue keys (ADMIN_API_KEY from .env)
+curl -X POST localhost:8000/admin/tenants -H "X-Admin-Key: $ADMIN_API_KEY" \
+     -H 'Content-Type: application/json' -d '{"slug":"acme","name":"Acme Gadgets"}'
+curl -X POST localhost:8000/admin/tenants/acme/keys -H "X-Admin-Key: $ADMIN_API_KEY" \
+     -H 'Content-Type: application/json' -d '{"kind":"publishable"}'
+```
 
 ## Data model
 ```

@@ -19,6 +19,12 @@ class Tenant:
 
 
 @dataclass(frozen=True)
+class ApiKeyOwner:
+    tenant: Tenant
+    kind: str  # "publishable" or "secret"
+
+
+@dataclass(frozen=True)
 class DocumentRecord:
     id: UUID
     source: str
@@ -107,6 +113,71 @@ def record_usage(conn: Connection, tenant_id: UUID, thread_id: str | None,
                         :cache_write, :output_tokens, :cost_usd)"""),
         [{"tenant_id": tenant_id, "thread_id": thread_id, **call} for call in calls],
     )  # a list of parameter dicts = one statement executed for many rows ("executemany")
+
+
+def create_api_key(conn: Connection, tenant_id: UUID, kind: str, key_hash: str,
+                   key_prefix: str) -> None:
+    conn.execute(
+        text("""insert into api_keys (tenant_id, kind, key_hash, key_prefix)
+                values (:tenant_id, :kind, :hash, :prefix)"""),
+        {"tenant_id": tenant_id, "kind": kind, "hash": key_hash, "prefix": key_prefix},
+    )
+
+
+def find_api_key_owner(conn: Connection, key_hash: str) -> ApiKeyOwner | None:
+    """Who owns this (hashed) key? None if unknown or revoked."""
+    row = conn.execute(
+        text("""select t.id, t.slug, t.name, k.kind from api_keys k
+                join tenants t on t.id = k.tenant_id
+                where k.key_hash = :hash and k.revoked_at is null"""),
+        {"hash": key_hash},
+    ).one_or_none()
+    return ApiKeyOwner(Tenant(row.id, row.slug, row.name), row.kind) if row else None
+
+
+def list_documents(conn: Connection, tenant_id: UUID) -> list[dict]:
+    rows = conn.execute(
+        text("""select id, source, status, chunk_count, error, created_at, updated_at
+                from documents where tenant_id = :tenant_id order by source"""),
+        {"tenant_id": tenant_id},
+    ).mappings()  # rows as dict-like objects: row["source"]
+    return [dict(row) for row in rows]
+
+
+def delete_tenant_document(conn: Connection, tenant_id: UUID, document_id: UUID) -> bool:
+    """Delete a document only if it belongs to this tenant. True if something was deleted."""
+    result = conn.execute(
+        text("delete from documents where id = :id and tenant_id = :tenant_id"),
+        {"id": document_id, "tenant_id": tenant_id},
+    )
+    return result.rowcount > 0
+
+
+def list_escalations(conn: Connection, tenant_id: UUID, status: str | None = None,
+                     limit: int = 100) -> list[dict]:
+    rows = conn.execute(
+        text("""select id, thread_id, question, search_query, status, created_at
+                from escalations
+                where tenant_id = :tenant_id and (cast(:status as text) is null or status = :status)
+                order by created_at desc limit :limit"""),
+        {"tenant_id": tenant_id, "status": status, "limit": limit},
+    ).mappings()
+    return [dict(row) for row in rows]
+
+
+def usage_summary(conn: Connection, tenant_id: UUID, days: int = 30) -> list[dict]:
+    """Calls, tokens and cost per model over the last `days` days."""
+    rows = conn.execute(
+        text("""select model, count(*) as calls,
+                       sum(input_tokens + cache_read_tokens + cache_write_tokens) as input_tokens,
+                       sum(output_tokens) as output_tokens,
+                       round(sum(cost_usd), 6) as cost_usd
+                from usage_events
+                where tenant_id = :tenant_id and created_at > now() - make_interval(days => :days)
+                group by model order by model"""),
+        {"tenant_id": tenant_id, "days": days},
+    ).mappings()
+    return [dict(row) for row in rows]
 
 
 def mark_document_failed(conn: Connection, document_id: UUID, error: str) -> None:

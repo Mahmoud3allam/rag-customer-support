@@ -17,9 +17,13 @@ sqlalchemy = "*"
 pypdf = "*"
 python-docx = "*"
 beautifulsoup4 = "*"
+fastapi = "*"
+uvicorn = {extras = ["standard"], version = "*"}
+python-multipart = "*"
 
 [dev-packages]
 pytest = "*"
+httpx = "*"
 
 [requires]
 python_version = "3.11"
