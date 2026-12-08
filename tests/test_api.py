@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app.api.auth import Caller, require_api_key
 from app.api.keys import KeyKind, generate_key, hash_key
 from app.api.main import app
+from app.api.routes.chat import guard_chat
 from app.api.routes.documents import safe_filename
 from app.db.repository import Tenant
 
@@ -24,6 +25,8 @@ def as_key(request: pytest.FixtureRequest):
     """Pretend the caller sent a valid key of the given kind."""
     def use(kind: KeyKind) -> None:
         app.dependency_overrides[require_api_key] = lambda: Caller(TENANT, kind)
+        # Skip the rate limit + budget check (it reads today's spend from the database).
+        app.dependency_overrides[guard_chat] = lambda: Caller(TENANT, kind)
     yield use
     app.dependency_overrides.clear()
 

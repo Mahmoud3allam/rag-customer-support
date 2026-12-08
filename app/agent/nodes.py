@@ -113,7 +113,8 @@ def route_after_grade(state: AgentState) -> str:
 # ---------------------------------------------------------------- 4a. answer
 
 async def generate(state: AgentState) -> dict:
-    answer = await agenerate(state["company"], state["question"], _chunks(state), _history(state))
+    answer = await agenerate(state["company"], state["question"], _chunks(state), _history(state),
+                             state.get("assistant_brief"), state.get("handoff_message"))
     citations = [{"number": c.number, "label": c.chunk.citation_label, "source": c.chunk.source}
                  for c in answer.citations]
     return {
@@ -136,14 +137,17 @@ async def escalate(state: AgentState) -> dict:
     # The database driver is blocking; run it on a worker thread so the event loop
     # (which may be serving other customers) isn't stalled. Like DispatchQueue.global().async.
     await asyncio.to_thread(save)
-    return {"answer": ESCALATION_REPLY, "citations": [], "escalated": True,
-            "messages": [AIMessage(content=ESCALATION_REPLY)]}
+    reply = state.get("handoff_message") or ESCALATION_REPLY
+    return {"answer": reply, "citations": [], "escalated": True,
+            "messages": [AIMessage(content=reply)]}
 
 
-def new_turn(question: str, tenant_id: UUID, company: str, thread_id: str) -> AgentState:
+def new_turn(question: str, tenant_id: UUID, company: str, thread_id: str,
+             assistant_brief: str | None = None, handoff_message: str | None = None) -> AgentState:
     """The input for one customer message: resets this turn's working data."""
     return {
         "tenant_id": str(tenant_id), "company": company, "thread_id": thread_id,
+        "assistant_brief": assistant_brief, "handoff_message": handoff_message,
         "messages": [HumanMessage(content=question)], "question": question,
         "search_query": "", "chunks": [], "attempts": 0, "relevant": False,
         "answer": "", "citations": [], "escalated": False, "usage": [],

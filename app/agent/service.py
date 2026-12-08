@@ -40,14 +40,15 @@ class TurnResult:
 
 async def stream_turn(
     agent: CompiledStateGraph,
-    tenant_id: UUID,
-    company: str,
+    tenant: repository.Tenant,
     conversation_id: str,
     question: str,
 ) -> AsyncIterator[dict]:
+    tenant_id = tenant.id
     config = thread_config(str(tenant_id), conversation_id)
     thread_id = config["configurable"]["thread_id"]
-    turn_input = new_turn(question, tenant_id, company, thread_id)
+    turn_input = new_turn(question, tenant_id, tenant.name, thread_id,
+                          tenant.assistant_brief, tenant.handoff_message)
 
     # stream_mode "updates" -> one event per finished node; "messages" -> LLM tokens.
     async for mode, payload in agent.astream(turn_input, config,
@@ -80,10 +81,10 @@ async def stream_turn(
     yield {"type": "done", **result.to_dict()}
 
 
-async def run_turn(agent: CompiledStateGraph, tenant_id: UUID, company: str,
+async def run_turn(agent: CompiledStateGraph, tenant: repository.Tenant,
                    conversation_id: str, question: str) -> TurnResult:
     """Non-streaming version: wait for the whole turn and return the result."""
-    async for event in stream_turn(agent, tenant_id, company, conversation_id, question):
+    async for event in stream_turn(agent, tenant, conversation_id, question):
         if event["type"] == "done":
             return TurnResult(**{k: v for k, v in event.items() if k != "type"})
     raise RuntimeError("agent finished without a result")

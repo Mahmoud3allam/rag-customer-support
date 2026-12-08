@@ -19,6 +19,8 @@ class AgentState(TypedDict, total=False):
     tenant_id: str
     company: str
     thread_id: str
+    assistant_brief: str | None   # tenant's persona (None = default support assistant)
+    handoff_message: str | None   # what to say when handing over (None = default)
 
     # --- the conversation, kept across turns by the checkpointer ---
     # `add_messages` is a *reducer*: a node returning {"messages": [msg]} APPENDS msg

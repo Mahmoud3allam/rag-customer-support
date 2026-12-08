@@ -16,7 +16,7 @@ from uuid import UUID
 from langchain_core.messages import AIMessage, BaseMessage
 
 from app.agent.llm import answer_model
-from app.agent.prompts import ANSWER_PROMPT
+from app.agent.prompts import ANSWER_PROMPT, DEFAULT_ASSISTANT_BRIEF, ESCALATION_REPLY
 from app.core.config import ANSWER_MODEL_NAME
 from app.core.models import Model
 from app.metering.token_meter import CallUsage, usage_from_metadata
@@ -59,17 +59,24 @@ def extract_citations(text: str, chunks: list[RetrievedChunk]) -> list[Citation]
 
 
 def answer_inputs(company: str, question: str, chunks: list[RetrievedChunk],
-                  history: list[BaseMessage] | None = None) -> dict:
+                  history: list[BaseMessage] | None = None,
+                  assistant_brief: str | None = None,
+                  handoff_message: str | None = None) -> dict:
     """The values that fill ANSWER_PROMPT's {placeholders}."""
     return {"company": company, "question": question,
+            "assistant_brief": assistant_brief or DEFAULT_ASSISTANT_BRIEF.format(company=company),
+            "handoff_message": handoff_message or ESCALATION_REPLY,
             "sources": format_sources(chunks), "history": history or []}
 
 
 async def agenerate(company: str, question: str, chunks: list[RetrievedChunk],
-                    history: list[BaseMessage] | None = None) -> Answer:
+                    history: list[BaseMessage] | None = None,
+                    assistant_brief: str | None = None,
+                    handoff_message: str | None = None) -> Answer:
     """Ask Claude to answer from these chunks."""
     chain = ANSWER_PROMPT | answer_model()
-    message: AIMessage = await chain.ainvoke(answer_inputs(company, question, chunks, history))
+    message: AIMessage = await chain.ainvoke(answer_inputs(
+        company, question, chunks, history, assistant_brief, handoff_message))
     # `.text` joins the text blocks only; thinking blocks (if any) are skipped.
     text = message.text
     usage = usage_from_metadata(Model.from_name(ANSWER_MODEL_NAME), message.usage_metadata)

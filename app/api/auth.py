@@ -13,7 +13,7 @@ import hmac
 import os
 from dataclasses import dataclass
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.api.keys import KeyKind, hash_key
 from app.db import repository
@@ -41,6 +41,32 @@ def require_api_key(authorization: str | None = Header(default=None)) -> Caller:
     if owner is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or revoked API key.")
     return Caller(owner.tenant, KeyKind(owner.kind))
+
+
+def normalize_origin(origin: str) -> str:
+    """'https://MahmoudAllam.dev/' -> 'https://mahmoudallam.dev' (what browsers send, compared safely)."""
+    return origin.strip().rstrip("/").lower()
+
+
+def origin_allowed(origin: str | None, allowed: tuple[str, ...]) -> bool:
+    """No list = any origin allowed. With a list, the request's Origin header must be on it."""
+    if not allowed:
+        return True
+    return origin is not None and normalize_origin(origin) in {normalize_origin(a) for a in allowed}
+
+
+def require_widget_caller(request: Request, caller: Caller = Depends(require_api_key)) -> Caller:
+    """Publishable keys only work from the tenant's own websites (when it has a list).
+
+    A pk_ key is public: anyone can copy it from the page source. Checking the browser's
+    Origin header stops it being used on someone else's site. (A script outside a browser
+    can fake headers; the rate limit and daily budget protect against that.)
+    """
+    if caller.kind is KeyKind.PUBLISHABLE and not origin_allowed(
+            request.headers.get("origin"), caller.tenant.allowed_origins):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "This key can't be used from this website.")
+    return caller
 
 
 def require_secret_key(caller: Caller = Depends(require_api_key)) -> Caller:

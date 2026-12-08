@@ -61,8 +61,7 @@ async def chat(tenant: repository.Tenant, conversation_id: str | None) -> None:
             if question.lower() in {"quit", "exit", ""}:
                 break
             print("Bot: ", end="", flush=True)
-            async for event in stream_turn(agent, tenant.id, tenant.name,
-                                           conversation_id, question):
+            async for event in stream_turn(agent, tenant, conversation_id, question):
                 if event["type"] == "status" and event["step"] in STEP_LABELS:
                     print(f"[{STEP_LABELS[event['step']]}…] ", end="", flush=True)
                 elif event["type"] == "token":

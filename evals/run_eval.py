@@ -105,14 +105,16 @@ class ItemResult:
 
 async def no_op_escalate(state: AgentState) -> dict:
     """Same reply as the real escalate node, but writes nothing to the database."""
-    return {"answer": ESCALATION_REPLY, "citations": [], "escalated": True,
-            "messages": [AIMessage(content=ESCALATION_REPLY)]}
+    reply = state.get("handoff_message") or ESCALATION_REPLY
+    return {"answer": reply, "citations": [], "escalated": True,
+            "messages": [AIMessage(content=reply)]}
 
 
 async def evaluate_item(agent, judge, tenant: repository.Tenant, item: dict) -> ItemResult:
     thread_id = f"eval-{uuid.uuid4().hex[:8]}"
     started = time.perf_counter()
-    state = await agent.ainvoke(new_turn(item["question"], tenant.id, tenant.name, thread_id),
+    state = await agent.ainvoke(new_turn(item["question"], tenant.id, tenant.name, thread_id,
+                                         tenant.assistant_brief, tenant.handoff_message),
                                 {"configurable": {"thread_id": thread_id}})
     latency = time.perf_counter() - started
 

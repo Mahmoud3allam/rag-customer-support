@@ -16,6 +16,21 @@ class Tenant:
     id: UUID
     slug: str
     name: str
+    # Settings (migration 0006). Defaults keep `Tenant(id, slug, name)` working in tests.
+    assistant_brief: str | None = None
+    handoff_message: str | None = None
+    allowed_origins: tuple[str, ...] = ()
+    daily_budget_usd: float = 1.0
+
+
+# Every column a Tenant needs, in dataclass order. One place, so queries can't drift apart.
+_TENANT_COLUMNS = ("t.id, t.slug, t.name, t.assistant_brief, t.handoff_message, "
+                   "t.allowed_origins, t.daily_budget_usd")
+
+
+def _tenant(row) -> Tenant:
+    return Tenant(row[0], row[1], row[2], row[3], row[4],
+                  tuple(row[5] or ()), float(row[6]))
 
 
 @dataclass(frozen=True)
@@ -38,18 +53,48 @@ def get_or_create_tenant(conn: Connection, slug: str, name: str | None = None) -
         text("""
             insert into tenants (slug, name) values (:slug, :name)
             on conflict (slug) do update set slug = excluded.slug  -- no-op, so RETURNING works
-            returning id, slug, name
+            returning id
         """),
         {"slug": slug, "name": name or slug},
     ).one()
-    return Tenant(*row)
+    tenant = get_tenant_by_slug(conn, slug)
+    assert tenant is not None  # we just inserted or found it
+    return tenant
 
 
 def get_tenant_by_slug(conn: Connection, slug: str) -> Tenant | None:
     row = conn.execute(
-        text("select id, slug, name from tenants where slug = :slug"), {"slug": slug}
+        text(f"select {_TENANT_COLUMNS} from tenants t where t.slug = :slug"), {"slug": slug}
     ).one_or_none()
-    return Tenant(*row) if row else None
+    return _tenant(row) if row else None
+
+
+def update_tenant_settings(conn: Connection, slug: str, *, assistant_brief: str | None = None,
+                           handoff_message: str | None = None,
+                           allowed_origins: list[str] | None = None,
+                           daily_budget_usd: float | None = None) -> None:
+    """Change only the settings passed (None = leave as is)."""
+    conn.execute(
+        text("""update tenants set
+                  assistant_brief  = coalesce(:brief, assistant_brief),
+                  handoff_message  = coalesce(:handoff, handoff_message),
+                  allowed_origins  = coalesce(:origins, allowed_origins),
+                  daily_budget_usd = coalesce(:budget, daily_budget_usd)
+                where slug = :slug"""),
+        {"slug": slug, "brief": assistant_brief, "handoff": handoff_message,
+         "origins": allowed_origins, "budget": daily_budget_usd},
+    )
+
+
+def cost_today_usd(conn: Connection, tenant_id: UUID) -> float:
+    """Claude spend for this tenant since midnight UTC (for the daily budget cap)."""
+    total = conn.execute(
+        text("""select coalesce(sum(cost_usd), 0) from usage_events
+                where tenant_id = :tenant_id
+                  and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'"""),
+        {"tenant_id": tenant_id},
+    ).scalar_one()
+    return float(total)
 
 
 def find_document_by_hash(conn: Connection, tenant_id: UUID, content_hash: str) -> DocumentRecord | None:
@@ -127,12 +172,12 @@ def create_api_key(conn: Connection, tenant_id: UUID, kind: str, key_hash: str,
 def find_api_key_owner(conn: Connection, key_hash: str) -> ApiKeyOwner | None:
     """Who owns this (hashed) key? None if unknown or revoked."""
     row = conn.execute(
-        text("""select t.id, t.slug, t.name, k.kind from api_keys k
+        text(f"""select {_TENANT_COLUMNS}, k.kind from api_keys k
                 join tenants t on t.id = k.tenant_id
                 where k.key_hash = :hash and k.revoked_at is null"""),
         {"hash": key_hash},
     ).one_or_none()
-    return ApiKeyOwner(Tenant(row.id, row.slug, row.name), row.kind) if row else None
+    return ApiKeyOwner(_tenant(row), row.kind) if row else None
 
 
 def list_documents(conn: Connection, tenant_id: UUID) -> list[dict]:

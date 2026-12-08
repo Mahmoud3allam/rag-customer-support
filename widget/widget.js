@@ -5,7 +5,8 @@
  *   <script src="https://YOUR-API/widget/widget.js" data-key="pk_live_..." defer></script>
  *
  * Optional attributes: data-api (API base URL, default: where this script came from),
- * data-color (brand colour), data-greeting (first bot message).
+ * data-color (brand colour), data-greeting (first bot message), data-title (header,
+ * default "<Company> Support"), data-subtitle (small header line).
  *
  * No framework, no build step. Everything lives inside a Shadow DOM: a sealed-off piece
  * of the page, so the client's CSS can't break the widget and ours can't break their site.
@@ -21,6 +22,8 @@
   const API = (script.dataset.api || new URL(script.src).origin).replace(/\/$/, "");
   const COLOR = script.dataset.color || "#2f5bea";
   const GREETING = script.dataset.greeting || "Hi! Ask me anything about our products, orders or policies.";
+  const TITLE = script.dataset.title || null;
+  const SUBTITLE = script.dataset.subtitle || "AI assistant · answers from our help center";
   // Remember the conversation per key, so refreshing the page keeps the chat.
   const STORE = "support-widget:" + KEY.slice(0, 16);
 
@@ -83,7 +86,7 @@
     </button>
     <section class="panel" role="dialog" aria-label="Support chat">
       <header>
-        <div class="title"><span class="company">Support</span><span class="sub">AI assistant · answers from our help center</span></div>
+        <div class="title"><span class="company">Support</span><span class="sub"></span></div>
         <button class="reset" title="Start a new conversation">New chat</button>
         <button class="close" aria-label="Close chat">✕</button>
       </header>
@@ -100,6 +103,10 @@
   let busy = false;
 
   // ------------------------------------------------------------------ helpers
+  class UserFacingError extends Error {
+    constructor(message, status) { super(message); this.status = status; }
+  }
+
   function escapeHtml(text) {
     return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -167,7 +174,11 @@
         headers: { "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ message: question, conversation_id: conversationId() }),
       });
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) {
+        // 429 = too fast or daily limit reached, 403 = wrong website: show the server's reason.
+        const problem = await response.json().catch(() => ({}));
+        throw new UserFacingError(problem.detail || "HTTP " + response.status, response.status);
+      }
 
       for await (const event of readEvents(response)) {
         if (event.type === "start") {
@@ -196,7 +207,10 @@
       }
     } catch (error) {
       setStatus(null);
-      addMessage("bot error", "Sorry, I couldn't reach support right now. Please try again in a moment.");
+      const message = error instanceof UserFacingError && [403, 429].includes(error.status)
+        ? escapeHtml(error.message)
+        : "Sorry, I couldn't reach the assistant right now. Please try again in a moment.";
+      addMessage("bot error", message);
       console.error("[support-widget]", error);
     } finally {
       busy = false; sendButton.disabled = false;
@@ -235,9 +249,11 @@
     input.style.height = Math.min(input.scrollHeight, 110) + "px";
   });
 
+  $(".sub").textContent = SUBTITLE;
+  if (TITLE) $(".company").textContent = TITLE;
   addMessage("bot", format(GREETING));
   fetch(API + "/v1/config", { headers: { "Authorization": "Bearer " + KEY } })
     .then((r) => r.ok ? r.json() : null)
-    .then((config) => { if (config) $(".company").textContent = config.company + " Support"; })
+    .then((config) => { if (config && !TITLE) $(".company").textContent = config.company + " Support"; })
     .catch(() => {});
 })();

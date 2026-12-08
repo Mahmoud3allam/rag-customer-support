@@ -102,6 +102,14 @@ the agent itself takes about 5 to 10 s per question.
 .venv/bin/python -m evals.run_eval            # or --limit 5, --only refund-window,ceo
 ```
 
+## Per-tenant settings and public-use protection
+Each tenant can have its own persona and limits (`python -m app.api configure-tenant ...`):
+`assistant_brief` (who the bot is), `handoff_message` (what it says when it can't answer),
+`allowed_origins` (websites allowed to use its publishable key) and `daily_budget_usd`.
+Chat requests are also rate-limited per visitor. The second tenant in practice is a **portfolio
+assistant** that answers recruiters' questions about a developer from their resume and website
+([learning note 09](docs/learning/09-real-tenant-portfolio.md)).
+
 ## Data model
 ```
 tenants ──< api_keys

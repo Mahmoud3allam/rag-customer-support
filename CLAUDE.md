@@ -25,6 +25,11 @@ Never start the next milestone without a go-ahead.
 - Evals: `.venv/bin/python -m evals.run_eval [--limit N] [--only id,id]` → evals/results/latest.md.
   Costs ~$0.07 for 26 questions; ~20 min on the Voyage free tier. Re-run after any prompt,
   chunking or retrieval change and compare.
+- Tenants: `acme` (fictional demo), `portfolio` (Mahmoud's real portfolio assistant). Real client data
+  lives in git-ignored `tenant_data/`; NEVER commit it. Persona file: `tenant_data/portfolio-assistant.md`.
+  Settings: `.venv/bin/python -m app.api configure-tenant <slug> --brief-file ... --origins ... --budget ...`
+- Public chat is protected by origin check (pk_ keys), rate limit (app/api/ratelimit.py) and
+  per-tenant daily budget (guard_chat in routes/chat.py), all before any AI call.
 - Voyage account has no payment method: 3 requests/min. Ingestion retries with backoff
   (`EMBED_RETRY_DELAYS`); keep test runs small.
 - Secrets in `.env` (see `.env.example`): ANTHROPIC_API_KEY, VOYAGE_API_KEY, DATABASE_URL, ADMIN_API_KEY.
