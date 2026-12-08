@@ -50,10 +50,11 @@
   <p class="note">Acme Gadgets is a fictional company used to demonstrate the RAG customer-support widget.</p>
 
   <script>
-    // The widget is a single <script> tag. On a real client site the key is written straight into
-    // the tag: <script src=".../widget/widget.js" data-key="pk_live_..." defer></script>
-    // This demo reads the publishable key from the URL (/demo?key=pk_live_...) so no key is
-    // committed to the repository.
+    // On a real client site the widget is one script tag with the key written into it
+    // (see the README). This demo reads the publishable key from the URL instead
+    // (/demo?key=pk_live_...) so no key is committed to the repository.
+    // Careful: never write a closing script tag inside an inline script, even in a comment.
+    // The HTML parser ends the script block there, and the rest of the code never runs.
     const key = new URLSearchParams(location.search).get("key");
     if (key && key.startsWith("pk_")) {
       const tag = document.createElement("script");
